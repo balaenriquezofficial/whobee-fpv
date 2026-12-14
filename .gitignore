@@ -1,0 +1,8 @@
+bin/
+build/
+demo/
+settings.json
+*.log
+__pycache__/
+*.v[0-9]*
+*.bak*

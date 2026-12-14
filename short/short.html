@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Whobee FPV · YouTube Short</title>
+<style>
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #07060a; color: #fff;
+               font-family: "Noto Sans", sans-serif; }
+  body::before { content: ""; position: fixed; inset: 0; opacity: .4;
+    background: radial-gradient(circle at 50% 28%, #3a2a08 0, transparent 60%),
+                repeating-linear-gradient(0deg, transparent 0 59px, #1d1708 59px 60px),
+                repeating-linear-gradient(90deg, transparent 0 59px, #1d1708 59px 60px); }
+  .scene { position: absolute; inset: 0; opacity: 0; transition: opacity .4s; }
+  .scene.on { opacity: 1; }
+  #cap { position: absolute; left: 50px; right: 50px; top: 140px; height: 400px; display: flex; flex-direction: column;
+         justify-content: center; text-align: center; z-index: 5; }
+  #cap .l1 { font-size: 76px; font-weight: 900; line-height: 1.06; text-shadow: 0 6px 30px #000; }
+  #cap .l2 { margin-top: 22px; font-size: 42px; font-weight: 700; color: #ffd27a; line-height: 1.18; }
+  .am { color: #ffb627; } .cy { color: #3fe8ff; } .pk { color: #ff4fd8; } .gr { color: #39ff88; }
+  #cap.pop { animation: pop .4s ease-out; }
+  @keyframes pop { from { transform: scale(.86); opacity: 0; } to { transform: none; opacity: 1; } }
+  .dev { position: absolute; left: 30px; top: 580px; width: 1020px; height: 645px; border-radius: 46px; background: #17161b;
+         box-shadow: 0 0 0 3px #2f2c35, 0 30px 80px #000; }
+  .dev .scr { position: absolute; left: 10px; top: 10px; width: 1000px; height: 625px; border-radius: 36px; overflow: hidden; background: #000; }
+  .dev video { width: 1000px; height: 625px; object-fit: cover; }
+  .zoom { position: absolute; left: 40px; top: 1270px; width: 1000px; height: 560px; border-radius: 30px; overflow: hidden;
+          box-shadow: 0 0 0 3px #ffb62766, 0 0 60px #ffb62733; background: #000; }
+  .zoom video { position: absolute; width: 1536px; height: 960px; transform-origin: 0 0; }
+  .zoom .lbl { position: absolute; left: 22px; bottom: 16px; font: 700 26px monospace; letter-spacing: 5px; color: #ffb627;
+               background: #07060acc; padding: 6px 14px; border-radius: 10px; }
+  /* cards */
+  .cards { position: absolute; left: 60px; right: 60px; top: 600px; display: flex; flex-direction: column; gap: 26px; }
+  .card { display: flex; align-items: center; gap: 30px; padding: 30px 34px; border-radius: 30px; background: #15131b;
+          box-shadow: 0 0 0 2px #2d2936; }
+  .card .ic { width: 140px; height: 100px; flex: none; display: flex; align-items: center; justify-content: center; }
+  .card .t { font-size: 44px; font-weight: 900; } .card .s { margin-top: 8px; font-size: 30px; color: #b9b2c7; }
+  .card .ok { margin-left: auto; font: 900 34px monospace; color: #39ff88; flex: none; }
+  .card .wip { margin-left: auto; font: 900 28px monospace; color: #ffb627; flex: none; text-align: right; }
+  .dongle { position: relative; width: 120px; height: 46px; border-radius: 10px; background: linear-gradient(#2a2a30, #121216);
+            box-shadow: 0 0 0 2px #444; }
+  .dongle::before { content: ""; position: absolute; left: -26px; top: 12px; width: 26px; height: 22px; background: #c9c9cf; border-radius: 3px 0 0 3px; }
+  .dongle::after { content: ""; position: absolute; right: 18px; top: -40px; width: 10px; height: 44px; background: #222; border-radius: 5px; box-shadow: -40px 6px 0 #222; }
+  .big-dongle { position: absolute; left: 50%; top: 820px; transform: translateX(-50%) scale(4.2); }
+  .rf { position: absolute; left: 50%; top: 640px; transform: translateX(-50%); width: 760px; height: 760px; border-radius: 50%;
+        border: 4px solid #ffb62755; animation: ripple 1.6s infinite; }
+  .rf.b { animation-delay: .8s; }
+  @keyframes ripple { from { transform: translateX(-50%) scale(.2); opacity: 1; } to { transform: translateX(-50%) scale(1.2); opacity: 0; } }
+  .chipline { position: absolute; left: 0; right: 0; top: 1240px; text-align: center; font: 700 40px monospace; color: #ffd27a; }
+  .chipline b { color: #3fe8ff; }
+  .dvc { width: 120px; height: 76px; border-radius: 18px; background: #222; box-shadow: 0 0 0 3px #555 inset; position: relative; }
+  .dvc.tall { width: 70px; height: 100px; border-radius: 14px; }
+  .dvc::after { content: ""; position: absolute; inset: 10px; border-radius: 8px; background: linear-gradient(135deg, #ffb627, #ff4fd8); opacity: .8; }
+  #end { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #end img { width: 330px; height: 330px; filter: drop-shadow(0 0 50px #ffb62788); }
+  #end .t { margin-top: 40px; font: 900 100px/1 monospace; letter-spacing: 6px; color: #ffb627; text-shadow: 0 0 40px #ffb62788; }
+  #end .s { margin-top: 36px; font-size: 44px; font-weight: 700; }
+  #end .u { margin-top: 26px; font: 700 34px monospace; color: #3fe8ff; }
+  #end .c { margin-top: 50px; font-size: 30px; color: #b9b2c7; line-height: 1.45; }
+  #title .logo { position: absolute; left: 50%; top: 700px; transform: translateX(-50%); width: 520px; animation: hover 1.6s ease-in-out infinite alternate; }
+  @keyframes hover { from { transform: translateX(-50%) translateY(-14px); } to { transform: translateX(-50%) translateY(14px); } }
+  #note { position: absolute; left: 0; right: 0; bottom: 40px; text-align: center; font: 600 24px monospace; color: #ffffff66; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div id="cap"></div>
+
+<div class="scene" id="title"><img class="logo" src="bee-fly.svg" alt=""></div>
+
+<div class="scene" id="sVid">
+  <div class="dev"><div class="scr"><video id="v1" muted loop playsinline></video></div></div>
+  <div class="zoom"><video id="v2" muted loop playsinline></video><div class="lbl" id="zl"></div></div>
+</div>
+
+<div class="scene" id="sAdapter">
+  <div class="rf"></div><div class="rf b"></div>
+  <div class="big-dongle"><div class="dongle"></div></div>
+  <div class="chipline">Realtek <b>RTL8812BU</b> · USB 3 · 5.8 GHz</div>
+</div>
+
+<div class="scene" id="sList"><div class="cards">
+  <div class="card"><div class="ic"><div class="dongle"></div></div><div><div class="t">TP-Link Archer T4U v3</div><div class="s">my pick · USB ID 2357:0115</div></div><div class="ok">✓</div></div>
+  <div class="card"><div class="ic"><div class="dongle"></div></div><div><div class="t">Comfast / generic RTL8812BU</div><div class="s">fpvDROID's dev adapter · 0bda:b812</div></div><div class="ok">✓</div></div>
+  <div class="card"><div class="ic"><div class="dongle"></div></div><div><div class="t">TP-Link Archer T3U / T3U Plus</div><div class="s">accepted, not tested yet</div></div><div class="wip">BETA</div></div>
+</div></div>
+
+<div class="scene" id="sDev"><div class="cards">
+  <div class="card"><div class="ic"><div class="dvc"></div></div><div><div class="t">Legion Go S</div><div class="s">SteamOS · Whobee FPV app</div></div></div>
+  <div class="card"><div class="ic"><div class="dvc tall"></div></div><div><div class="t">Anbernic RG477V</div><div class="s">Android · fpvDROID</div></div></div>
+  <div class="card"><div class="ic"><div class="dvc tall"></div></div><div><div class="t">Android phones</div><div class="s">Android 10+ with USB 3 · fpvDROID</div></div></div>
+</div></div>
+
+<div class="scene" id="sEnd"><div id="end">
+  <img src="bee.svg" alt="">
+  <div class="t">WHOBEE FPV</div>
+  <div class="s">Free &amp; open source · link in description</div>
+  <div class="u">github.com/balaenriquezofficial/whobee-fpv</div>
+  <div class="c">Built on fpvDROID by Auburn · kepyur · wifi-sdr · devourer<br>made by Whobeefpv &amp; Claude</div>
+</div></div>
+<div id="note">DEMO: THE REAL DECODER PLAYING A TEST SIGNAL</div>
+
+<script>
+const $ = id => document.getElementById(id);
+// [start, scene, line1, line2, main clip, zoom clip, zoom {x,y,scale}, label]
+const CUES = [
+  [0,    'title',    'My handheld is now an <span class="am">FPV RECEIVER</span>', 'no goggles needed'],
+  [3.5,  'sVid',     'Watch <span class="am">ANALOG</span> FPV video', '5.8 GHz · NTSC & PAL · any band, any channel', 'wbA.mp4', 'wbA.mp4', [0, 0, 2.0], 'LIVE SIGNAL INFO'],
+  [9,    'sVid',     'Clean picture, <span class="gr">low delay</span>', 'signal strength + frame rate on screen', 'wbA.mp4', 'wbA.mp4', [0, 0, 2.0], 'SNR · FPS'],
+  [14.5, 'sVid',     '...and <span class="cy">HDZERO</span> digital too', '720p60 · 1080p30 · with your OSD', 'wbH.mp4', 'wbH.mp4', [0, 0, 2.0], 'HDZERO 720P60'],
+  [24.5, 'sVid',     '<span class="pk">SPECTRUM</span> sweep finds your quad', 'it names analog, HDZero, DJI & Wi-Fi', 'wbS.mp4', 'wbS.mp4', [-1150, -60, 1.25], 'HDZERO FOUND ON R4'],
+  [30,   'sVid',     'Every band & channel', 'R · F · A · B · E · L + DVR recording', 'wbM.mp4', 'wbM.mp4', [-700, -40, 1.25], 'MENU'],
+  [34.5, 'sAdapter', 'The secret?', ''],
+  [36,   'sAdapter', 'A cheap <span class="am">USB Wi-Fi adapter</span>', 'turned into a video receiver'],
+  [41,   'sList',    'Supported <span class="am">adapters</span>', 'Realtek RTL8812BU · needs USB 3'],
+  [50,   'sDev',     'Runs on <span class="cy">my devices</span>', 'handheld PC + Android'],
+  [55,   'sEnd',     '', ''],
+];
+const END = 59;
+let cur = -1, t0 = null;
+function show(i) {
+  const [, scene, l1, l2, main, zclip, z, lbl] = CUES[i];
+  document.querySelectorAll('.scene').forEach(s => s.classList.toggle('on', s.id === scene));
+  $('cap').innerHTML = l1 ? `<div class="l1">${l1}</div>` + (l2 ? `<div class="l2">${l2}</div>` : '') : '';
+  $('cap').classList.remove('pop'); void $('cap').offsetWidth; $('cap').classList.add('pop');
+  if (main) {
+    if (!$('v1').src.endsWith(main)) { $('v1').src = main; $('v1').play(); }
+    if (!$('v2').src.endsWith(zclip)) { $('v2').src = zclip; $('v2').play(); }
+    $('v2').style.left = z[0] + 'px'; $('v2').style.top = z[1] + 'px'; $('v2').style.transform = `scale(${z[2]})`;
+    $('zl').textContent = lbl;
+  }
+  $('note').style.display = main ? '' : 'none';
+}
+function tick() {
+  if (t0 !== null) {
+    const t = (performance.now() - t0) / 1000;
+    let i = 0; while (i + 1 < CUES.length && CUES[i + 1][0] <= t) i++;
+    if (i !== cur) { cur = i; show(i); }
+    window.SHORT_T = t; window.SHORT_DONE = t >= END;
+  }
+  requestAnimationFrame(tick);
+}
+// preload the clips, then start
+Promise.all(['wbA.mp4', 'wbH.mp4', 'wbS.mp4', 'wbM.mp4'].map(u => fetch(u).then(r => r.blob()))).then(() => {
+  setTimeout(() => { t0 = performance.now(); }, 500);
+});
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

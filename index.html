@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whobee FPV</title>
+<link rel="icon" href="/bee.svg">
+<style>
+  :root {
+    --bg: #050a1e; --panel: rgba(10, 14, 22, 0.92); --line: #26335e;
+    --green: #ffb020; --pink: #ff4a2a; --cyan: #5aa9ff; --amber: #ffb43f; --coral: #e07a55;
+    --text: #fff4e2; --dim: #9099c0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--text); overflow: hidden;
+    font-family: "Noto Sans Mono", "DejaVu Sans Mono", monospace; user-select: none; }
+  #view { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+  canvas#video { display: block; background: #000; image-rendering: auto; }
+
+  /* ---------- no signal / no adapter ---------- */
+  #nosig { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column;
+    gap: 18px; background: radial-gradient(ellipse at center, rgba(20,16,4,.55), rgba(0,0,0,.92)); text-align: center; padding: 30px; }
+  #nosig.show { display: flex; }
+  #nosig.dim { background: rgba(0,0,0,.45); }
+  #nosig img { width: 150px; height: 150px; filter: drop-shadow(0 0 22px rgba(255,180,63,.35)); animation: hover 2.4s ease-in-out infinite; }
+  @keyframes hover { 50% { transform: translateY(-10px) rotate(-3deg); } }
+  #nosig .t { font-size: 42px; font-weight: 800; letter-spacing: 8px; color: var(--amber); text-shadow: 0 0 18px rgba(255,180,63,.35); }
+  #nosig .s { font-size: 17px; color: var(--dim); max-width: 760px; line-height: 1.5; }
+  #nosig code { color: var(--green); background: #10183e; border: 1px solid var(--line); padding: 6px 10px; border-radius: 8px;
+    display: inline-block; margin-top: 8px; user-select: text; font-size: 15px; }
+
+  /* ---------- OSD ---------- */
+  #osd { position: fixed; top: 16px; left: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    max-width: calc(100% - 120px); pointer-events: none; }
+  .pill { background: rgba(5,10,30,.72); border: 1px solid rgba(255,176,32,.35); border-radius: 999px; padding: 7px 14px;
+    font-size: 16px; letter-spacing: 2px; backdrop-filter: blur(4px); white-space: nowrap; }
+  .pill b { color: var(--green); }
+  .pill.ch b { font-size: 20px; }
+  .pill.rec { border-color: var(--pink); color: var(--pink); display: none; }
+  .pill.rec.on { display: block; animation: blink 1s steps(2) infinite; }
+  .pill.demo { border-color: var(--amber); color: var(--amber); display: none; }
+  .pill.demo.on { display: block; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .snr { display: inline-block; width: 60px; height: 8px; background: #26335e; border-radius: 4px; vertical-align: middle; margin-left: 6px; overflow: hidden; }
+  .snr i { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s, background .3s; }
+  #osd.hidden { display: none; }
+
+  /* ---------- top right buttons ---------- */
+  #corner { position: fixed; top: 14px; right: 14px; display: flex; gap: 10px; }
+  #corner button { width: 52px; height: 52px; padding: 0; font-size: 24px; border-radius: 14px; }
+
+  button { font: inherit; font-size: 16px; font-weight: 700; letter-spacing: 2px; padding: 12px 10px; border-radius: 12px;
+    border: 2px solid var(--line); background: rgba(14,22,58,.9); color: var(--text); cursor: pointer; }
+  button:active { transform: scale(.97); }
+  button.on { border-color: var(--green); color: var(--green); box-shadow: 0 0 14px rgba(255,176,32,.2) inset; }
+  button.pink { border-color: var(--pink); color: var(--pink); }
+  button.amber { border-color: var(--amber); color: var(--amber); }
+  button.cyan { border-color: var(--cyan); color: var(--cyan); }
+  button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+
+  /* ---------- menu ---------- */
+  #menu { position: fixed; top: 0; right: 0; bottom: 0; width: min(500px, 92vw); background: var(--panel);
+    border-left: 2px solid rgba(255,176,32,.4); transform: translateX(105%); transition: transform .22s ease;
+    padding: 20px 22px; overflow-y: auto; backdrop-filter: blur(8px); }
+  #menu.open { transform: none; }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+  .brand img { width: 54px; height: 54px; }
+  .brand .w { font-size: 26px; font-weight: 800; letter-spacing: 6px; color: var(--amber); text-shadow: 0 0 12px rgba(255,180,63,.3); }
+  .brand small { display: block; font-size: 11px; letter-spacing: 3px; color: var(--dim); font-weight: 400; text-shadow: none; }
+  h3 { font-size: 13px; letter-spacing: 4px; color: var(--cyan); margin: 18px 0 8px; font-weight: 700; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row button { flex: 1 1 0; }
+  .bands { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .chans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .chans button { padding: 10px 4px; font-size: 15px; }
+  .chans button small { display: block; font-size: 11px; color: var(--dim); font-weight: 400; letter-spacing: 1px; }
+  .chans button.on small { color: var(--green); }
+  .found { display: flex; flex-direction: column; gap: 6px; }
+  .found button { display: flex; justify-content: space-between; text-align: left; }
+  .found .k { color: var(--dim); font-weight: 400; }
+  .note { font-size: 13px; color: var(--dim); line-height: 1.5; margin-top: 6px; }
+  .info { font-size: 13px; color: var(--dim); line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .credit { margin-top: 22px; text-align: center; font-size: 11px; letter-spacing: 2px; color: var(--cyan); opacity: .8; }
+
+  /* ---------- scan: a bee flies along the band ---------- */
+  #scanbar { position: fixed; left: 0; right: 0; bottom: 0; height: 150px; pointer-events: none; display: none;
+    background: linear-gradient(to top, rgba(5,10,30,.92), rgba(5,10,30,.6) 70%, transparent); }
+  #scanbar.show { display: block; }
+  #sbTrack { position: absolute; left: 5%; right: 5%; bottom: 40px; height: 2px; background: #26335e; }
+  #sbTrack .tick { position: absolute; bottom: -24px; transform: translateX(-50%); font-size: 12px; color: var(--dim); letter-spacing: 1px; }
+  #sbTrack .tick::before { content: ""; position: absolute; left: 50%; top: -18px; width: 1px; height: 8px; background: #3a4a8a; }
+  #sbTrack .lowgap { position: absolute; top: -1px; height: 4px; background: repeating-linear-gradient(90deg, #26335e 0 6px, transparent 6px 12px); }
+  .honey { position: absolute; bottom: -3px; width: 8px; height: 8px; border-radius: 50%; transform: translateX(-50%);
+    background: var(--amber); box-shadow: 0 0 8px rgba(255,180,63,.7); opacity: .75; }
+  .flower { position: absolute; bottom: 0; transform: translateX(-50%); text-align: center; }
+  .flower i { display: block; width: 14px; height: 14px; margin: 0 auto; border-radius: 50%; background: var(--pink);
+    box-shadow: 0 0 0 4px rgba(255,74,42,.25), 0 0 16px rgba(255,74,42,.8); position: relative; top: 6px; }
+  .flower b { display: block; font-size: 14px; color: var(--pink); letter-spacing: 2px; margin-bottom: 8px; white-space: nowrap; }
+  .flower.hdz i { background: var(--green); box-shadow: 0 0 0 4px rgba(255,176,32,.25), 0 0 16px rgba(255,176,32,.8); }
+  .flower.hdz b { color: var(--green); }
+  #sbBee { position: absolute; bottom: 8px; width: 64px; height: 70px; margin-left: -32px;
+    transition: left .7s cubic-bezier(.45,.05,.35,1); filter: drop-shadow(0 0 10px rgba(255,180,63,.45)); }
+  #sbBee img { width: 100%; height: 100%; animation: bob .5s ease-in-out infinite alternate; }
+  #sbBee.left img { transform: scaleX(-1); }
+  @keyframes bob { to { translate: 0 -7px; } }
+  #sbMhz { position: absolute; bottom: 82px; transform: translateX(-50%); font-size: 13px; color: var(--amber);
+    letter-spacing: 2px; transition: left .7s cubic-bezier(.45,.05,.35,1); white-space: nowrap; }
+
+  /* ---------- spectrum ---------- */
+  #spec { position: fixed; inset: 0; background: rgba(3,4,8,.94); display: none; flex-direction: column; padding: 20px 24px; }
+  #spec.open { display: flex; }
+  #spec h2 { margin: 0 0 10px; font-size: 22px; letter-spacing: 5px; color: var(--cyan); display: flex; justify-content: space-between; align-items: center; }
+  #spec h2 button { font-size: 14px; padding: 8px 14px; }
+  #specCv { flex: 1; width: 100%; border: 1px solid var(--line); border-radius: 14px; background: #04050a; }
+  #specNote { margin-top: 10px; font-size: 14px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div id="view"><canvas id="video" width="720" height="484"></canvas></div>
+
+<div id="nosig" class="show">
+  <img src="/bee.svg" alt="">
+  <div class="t" id="nsT">STARTING</div>
+  <div class="s" id="nsS">Waking up the receiver...</div>
+</div>
+
+<div id="scanbar">
+  <div id="sbTrack"></div>
+  <div id="sbMhz"></div>
+  <div id="sbBee"><img src="/bee-fly.svg" alt=""></div>
+</div>
+
+<div id="osd">
+  <div class="pill ch"><b id="oCh">--</b> <span id="oMhz"></span></div>
+  <div class="pill"><span id="oKind">ANALOG</span></div>
+  <div class="pill">SNR <b id="oSnr">--</b><span class="snr"><i id="oSnrBar"></i></span></div>
+  <div class="pill"><span id="oFps">-- FPS</span></div>
+  <div class="pill rec" id="oRec">● REC <span id="oRecT">0:00</span></div>
+  <div class="pill demo" id="oDemo">DEMO</div>
+</div>
+
+<div id="corner">
+  <button id="bFull" title="Full screen (F)">⛶</button>
+  <button id="bMenu" class="amber" title="Menu (Tab)">☰</button>
+</div>
+
+<aside id="menu">
+  <div class="brand"><img src="/bee.svg" alt=""><div class="w">WHOBEE FPV<small>FPV RECEIVER // LEGION GO S</small></div></div>
+
+  <h3>VIDEO</h3>
+  <div class="row">
+    <button id="bAnalog">ANALOG</button>
+    <button id="bHdz">HDZERO</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="bScan" class="cyan">SCAN</button>
+    <button id="bSpec">SPECTRUM</button>
+  </div>
+
+  <h3>FOUND BY SCAN</h3>
+  <div class="found" id="found"><div class="note">Press SCAN to find your quad's channel.</div></div>
+
+  <h3>CHANNEL</h3>
+  <div class="bands" id="bands"></div>
+  <div class="chans" id="chans"></div>
+
+  <h3>DVR</h3>
+  <div class="row">
+    <button id="bRec" class="pink">● RECORD</button>
+    <button id="bDvrDir">OPEN FOLDER</button>
+  </div>
+  <div class="note">Recordings are saved to <span id="dvrDir">~/Videos/Whobee FPV</span>.</div>
+
+  <h3>SCREEN</h3>
+  <div class="row">
+    <button id="bAsp43">4:3</button>
+    <button id="bAsp169">16:9</button>
+    <button id="bOsd">OSD: ON</button>
+  </div>
+
+  <h3>DEMO MODE</h3>
+  <div class="row">
+    <button id="bDemoOff">REAL ADAPTER</button>
+    <button id="bDemoA">DEMO ANALOG</button>
+    <button id="bDemoH">DEMO HDZERO</button>
+  </div>
+  <div class="note">Demo plays a test transmitter through the real decoder, so you can try everything before the adapter arrives.</div>
+
+  <h3>RECEIVER</h3>
+  <div class="info" id="info">-</div>
+
+  <h3>CONTROLS</h3>
+  <div class="note">← → channel · ↑ ↓ band · S scan · H analog/HDZero · P spectrum · R record · F full screen · O OSD · Tab menu<br>
+  Controller: D-pad channel/band · A scan · X record · Y full screen · B menu · Start spectrum</div>
+
+  <div class="credit">WHOBEE FPV · MADE BY WHOBEEFPV &amp; CLAUDE · RADIO BY FPVDROID (GPL-2.0)</div>
+</aside>
+
+<div id="spec">
+  <h2>SPECTRUM 5300–6000 MHz <button id="bSpecClose">CLOSE</button></h2>
+  <canvas id="specCv"></canvas>
+  <div id="specNote">Sweeping the band... Tall peaks are video transmitters. Click one to watch it.</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const post = p => fetch(p, { method: 'POST' }).catch(() => {});
+
+// ---------- channel table ----------
+const BANDS = {
+  R: [5658, 5695, 5732, 5769, 5806, 5843, 5880, 5917],
+  F: [5740, 5760, 5780, 5800, 5820, 5840, 5860, 5880],
+  A: [5865, 5845, 5825, 5805, 5785, 5765, 5745, 5725],
+  B: [5733, 5752, 5771, 5790, 5809, 5828, 5847, 5866],
+  E: [5705, 5685, 5665, 5645, 5885, 5905, 5925, 5945],
+  L: [5362, 5399, 5436, 5473, 5510, 5547, 5584, 5621],
+};
+const BAND_NAMES = Object.keys(BANDS);
+function chanName(mhz) {
+  let best = null, bd = 4;
+  for (const b of ['R', 'F', 'A', 'B', 'E', 'L'])
+    BANDS[b].forEach((f, i) => { const d = Math.abs(f - mhz); if (d < bd) { bd = d; best = b + (i + 1); } });
+  return best;
+}
+
+let S = null;                          // latest snapshot from the app
+let band = 'R', kind = 'analog';       // what the channel buttons tune
+let watching = null;                   // {mhz, kind} the radio is on
+let osdOn = localStorage.getItem('osd') !== 'off';
+
+// ---------- video: WebGL, newest frame drawn as soon as it arrives ----------
+const cv = $('video');
+const gl = cv.getContext('webgl2', { antialias: false, alpha: false, desynchronized: true, preserveDrawingBuffer: false });
+const vs = `#version 300 es
+in vec2 p; out vec2 uv; void main() { uv = vec2((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5); gl_Position = vec4(p, 0.0, 1.0); }`;
+const fs = `#version 300 es
+precision mediump float; in vec2 uv; uniform sampler2D t; out vec4 o; void main() { o = vec4(texture(t, uv).rgb, 1.0); }`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+gl.linkProgram(prog); gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+let texW = 0, texH = 0, lastFrameAt = 0, frames = 0;
+
+function layout() {
+  // fill the screen at the chosen shape (4:3 or 16:9), centred
+  const ar = (S && S.aspect === '16:9') ? 16 / 9 : 4 / 3;
+  const W = innerWidth, H = innerHeight;
+  let w = W, h = W / ar; if (h > H) { h = H; w = H * ar; }
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const dpr = devicePixelRatio || 1;
+  const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+addEventListener('resize', layout);
+
+function drawFrame(w, h, px) {
+  if (w !== texW || h !== texH) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    texW = w; texH = h;
+  } else {
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  }
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  lastFrameAt = performance.now(); frames++;
+}
+
+function connectVideo() {
+  const ws = new WebSocket(`ws://${location.host}/video`);
+  ws.binaryType = 'arraybuffer';
+  ws.onmessage = e => {
+    const dv = new DataView(e.data);
+    const w = dv.getUint32(0, true), h = dv.getUint32(4, true);
+    drawFrame(w, h, new Uint8Array(e.data, 8, w * h * 4));
+  };
+  ws.onclose = () => setTimeout(connectVideo, 800);
+}
+
+// ---------- status ----------
+function connectEvents() {
+  const es = new EventSource('/events');
+  es.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (S && S.ver && d.ver !== S.ver) return location.reload();   // the app was updated
+    S = d; render();
+  };
+  es.onerror = () => { es.close(); setTimeout(connectEvents, 1000); };
+}
+
+function render() {
+  const st = S.status || {};
+  layout();
+  // what's being watched
+  if (st.mode === 'watch' && st.watch_hz) {
+    watching = { mhz: Math.round(st.watch_hz / 1e5) / 10, kind: st.kind === 'hdzero' ? 'hdzero' : 'analog' };
+    kind = watching.kind;
+  }
+  const v = st.video || {};
+  const ch = watching ? chanName(watching.mhz) : null;
+  $('oCh').textContent = st.mode === 'scan' ? 'SCANNING' : st.mode === 'sweep' ? 'SPECTRUM' : (ch || (watching ? '' : '--'));
+  $('oMhz').textContent = (st.mode === 'watch' && watching) ? `${watching.mhz.toFixed(0)} MHz` :
+                          st.freq_hz ? `${(st.freq_hz / 1e6).toFixed(0)} MHz` : '';
+  $('oKind').textContent = st.kind === 'hdzero' ? (v.std || 'HDZERO').toUpperCase() : (v.std ? 'ANALOG ' + v.std : 'ANALOG');
+  const snr = st.snr_db;
+  $('oSnr').textContent = snr == null ? '--' : Math.round(snr) + ' dB';
+  const q = snr == null ? 0 : Math.max(0, Math.min(1, (snr - 3) / 27));
+  $('oSnrBar').style.width = (q * 100) + '%';
+  $('oSnrBar').style.background = q > .55 ? 'var(--green)' : q > .25 ? 'var(--amber)' : 'var(--pink)';
+  $('oFps').textContent = `${S.shown_fps || 0} FPS`;
+  $('oRec').classList.toggle('on', !!S.dvr);
+  $('oRecT').textContent = `${Math.floor(S.dvr_secs / 60)}:${String(S.dvr_secs % 60).padStart(2, '0')}`;
+  $('oDemo').classList.toggle('on', !!S.demo);
+  $('oDemo').textContent = S.demo ? 'DEMO ' + (S.demo_kind === 'hdzero' ? 'HDZERO' : 'ANALOG') : '';
+  $('osd').classList.toggle('hidden', !osdOn);
+
+  // no adapter / no signal screen
+  const fresh = performance.now() - lastFrameAt < 800;
+  const ns = $('nosig');
+  if (!st.open) {
+    ns.className = 'show';
+    const err = (st.error || '').toLowerCase();
+    if (err.includes('starting') || err.includes('restarting')) {
+      $('nsT').textContent = 'STARTING'; $('nsS').textContent = 'Waking up the receiver...';
+    } else if (err.includes('access') || err.includes('permission') || err.includes('busy')) {
+      $('nsT').textContent = 'ADAPTER NEEDS SETUP';
+      $('nsS').innerHTML = 'The adapter is plugged in, but Whobee FPV isn\'t allowed to use it yet. Open Konsole and run this once:<br><code>sudo ~/Applications/WhobeeFPV/setup-adapter.sh</code><br>Then unplug the adapter and plug it back in.';
+    } else {
+      $('nsT').textContent = 'NO ADAPTER';
+      $('nsS').innerHTML = 'Plug in the TP-Link T4U v3 (or another RTL8812BU adapter) on a USB 3 port. It connects by itself.<br>' +
+        'First time? Run once in Konsole: <code>sudo ~/Applications/WhobeeFPV/setup-adapter.sh</code><br>' +
+        '<span style="font-size:13px">Or open the menu (☰) and try DEMO mode.</span>' + (st.error ? `<br><span style="font-size:12px;opacity:.7">${st.error}</span>` : '');
+    }
+  } else if (st.mode === 'scan') {
+    ns.className = fresh ? 'show dim' : 'show';
+    const n = (st.pilots || []).length;
+    $('nsT').textContent = 'SCANNING';
+    $('nsS').textContent = `Looking for video on every channel... ${st.freq_hz ? (st.freq_hz / 1e6).toFixed(0) + ' MHz' : ''}${n ? ` · found ${n}` : ''}`;
+  } else if (!fresh && st.mode === 'watch') {
+    ns.className = 'show';
+    $('nsT').textContent = 'NO SIGNAL';
+    $('nsS').textContent = `${ch || ''} ${watching ? watching.mhz.toFixed(0) + ' MHz' : ''} ${kind === 'hdzero' ? 'HDZero' : 'analog'} · is the quad powered on and on this channel? Press SCAN to search.`;
+  } else {
+    ns.className = '';
+  }
+
+  // menu state
+  $('bAnalog').classList.toggle('on', kind === 'analog');
+  $('bHdz').classList.toggle('on', kind === 'hdzero');
+  $('bScan').classList.toggle('on', st.mode === 'scan');
+  $('bAsp43').classList.toggle('on', S.aspect !== '16:9');
+  $('bAsp169').classList.toggle('on', S.aspect === '16:9');
+  $('bOsd').textContent = 'OSD: ' + (osdOn ? 'ON' : 'OFF');
+  $('bRec').textContent = S.dvr ? '■ STOP' : '● RECORD';
+  $('bRec').classList.toggle('on', !!S.dvr);
+  $('bDemoOff').classList.toggle('on', !S.demo);
+  $('bDemoA').classList.toggle('on', S.demo && S.demo_kind !== 'hdzero');
+  $('bDemoH').classList.toggle('on', S.demo && S.demo_kind === 'hdzero');
+  $('dvrDir').textContent = S.dvr_dir.replace(/^\/home\/[^/]+/, '~');
+  renderFound(st.pilots || []);
+  renderScanBar(st);
+  renderChans();
+  $('info').textContent = [
+    st.open ? `Adapter: ${st.chip || 'RTL8812BU'} · ${st.usb3 ? 'USB 3' : 'USB 2 (use a USB 3 port!)'}` : 'Adapter: not connected',
+    st.open ? `Mode: ${st.mode}${st.watch_msps ? ' · ' + st.watch_msps + ' MS/s' : ''} · gain ${st.gain_auto ? 'auto' : st.gain_db + ' dB'}` : '',
+    st.open && v.locked !== undefined ? `Video: ${v.locked ? 'locked' : 'searching'}${v.fps ? ' · ' + Math.round(v.fps) + ' fps decoded' : ''}${v.losses ? ' · ' + v.losses + ' drops' : ''}` : '',
+    st.open ? `Load: radio ${Math.round((st.dsp_load || 0) * 100)}% · decoder ${Math.round((st.decode_load || 0) * 100)}%` : '',
+    ...(S.log || []).slice(-4),
+  ].filter(Boolean).join('\n');
+  if ($('spec').classList.contains('open')) drawSpectrum();
+}
+
+// ---------- scan bar: the bee flies to each frequency being checked ----------
+const SB_LO = 5300, SB_HI = 6000;
+const sbX = mhz => 5 + 90 * (Math.max(SB_LO, Math.min(SB_HI, mhz)) - SB_LO) / (SB_HI - SB_LO);   // % of screen width
+let sbVisited = new Set(), sbLastMhz = null, sbScanning = false;
+function buildScanTrack() {
+  const t = $('sbTrack');
+  for (let f = SB_LO; f <= SB_HI; f += 100) {
+    const d = document.createElement('div'); d.className = 'tick'; d.textContent = f;
+    d.style.left = ((f - SB_LO) / (SB_HI - SB_LO) * 100) + '%'; t.appendChild(d);
+  }
+}
+function renderScanBar(st) {
+  const on = st.open && st.mode === 'scan';
+  $('scanbar').classList.toggle('show', on);
+  if (!on) { sbScanning = false; return; }
+  const t = $('sbTrack');
+  if (!sbScanning) {                       // a new scan: clear the old trail
+    sbScanning = true; sbVisited = new Set(); sbLastMhz = null;
+    t.querySelectorAll('.honey, .flower').forEach(e => e.remove());
+  }
+  const mhz = st.freq_hz ? st.freq_hz / 1e6 : null;
+  if (mhz) {
+    const bee = $('sbBee');
+    if (sbLastMhz != null && Math.abs(mhz - sbLastMhz) > 1) bee.classList.toggle('left', mhz < sbLastMhz);
+    bee.style.left = sbX(mhz) + '%';
+    $('sbMhz').style.left = sbX(mhz) + '%';
+    $('sbMhz').textContent = `${mhz.toFixed(0)} MHz`;
+    const key = Math.round(mhz / 5) * 5;  // a drop of honey where it has looked
+    if (!sbVisited.has(key)) {
+      sbVisited.add(key);
+      const h = document.createElement('div'); h.className = 'honey';
+      h.style.left = ((Math.max(SB_LO, Math.min(SB_HI, mhz)) - SB_LO) / (SB_HI - SB_LO) * 100) + '%';
+      t.appendChild(h);
+    }
+    sbLastMhz = mhz;
+  }
+  // a flower on every channel it found
+  for (const p of st.pilots || []) {
+    const id = 'fl' + Math.round(p.mhz) + p.kind;
+    if (document.getElementById(id)) continue;
+    const f = document.createElement('div'); f.id = id;
+    f.className = 'flower' + (p.kind === 'hdzero' ? ' hdz' : '');
+    f.style.left = ((Math.max(SB_LO, Math.min(SB_HI, p.mhz)) - SB_LO) / (SB_HI - SB_LO) * 100) + '%';
+    f.innerHTML = `<b>${p.name || chanName(p.mhz) || p.mhz.toFixed(0)}</b><i></i>`;
+    t.appendChild(f);
+  }
+}
+
+let foundKey = '';
+function renderFound(pilots) {
+  const key = JSON.stringify(pilots.map(p => [p.mhz, p.kind]));
+  if (key === foundKey) return;
+  foundKey = key;
+  const el = $('found');
+  if (!pilots.length) { el.innerHTML = '<div class="note">Press SCAN to find your quad\'s channel.</div>'; return; }
+  el.innerHTML = '';
+  for (const p of pilots) {
+    const b = document.createElement('button');
+    const k = p.kind === 'hdzero' ? 'hdzero' : 'analog';
+    b.innerHTML = `<span>${p.name || chanName(p.mhz) || ''} · ${p.mhz.toFixed(0)} MHz</span><span class="k">${k === 'hdzero' ? 'HDZERO' : (p.std || 'ANALOG')} · ${Math.round(p.snr)} dB</span>`;
+    b.onclick = () => watch(p.mhz, k);
+    el.appendChild(b);
+  }
+}
+
+function renderChans() {
+  const bandsEl = $('bands');
+  if (!bandsEl.children.length) {
+    for (const b of BAND_NAMES) {
+      const btn = document.createElement('button'); btn.textContent = b; btn.dataset.band = b;
+      btn.onclick = () => { band = b; renderChans(true); };
+      bandsEl.appendChild(btn);
+    }
+  }
+  for (const btn of bandsEl.children) btn.classList.toggle('on', btn.dataset.band === band);
+  const el = $('chans');
+  el.innerHTML = '';
+  BANDS[band].forEach((f, i) => {
+    const btn = document.createElement('button');
+    btn.innerHTML = `${band}${i + 1}<small>${f}</small>`;
+    btn.classList.toggle('on', !!watching && Math.abs(watching.mhz - f) < 2 && S && S.status.mode === 'watch');
+    btn.onclick = () => watch(f, kind);
+    el.appendChild(btn);
+  });
+}
+
+// ---------- actions ----------
+function watch(mhz, k) { kind = k; post(`/cmd/watch/${mhz}${k === 'hdzero' ? '/hdz' : ''}`); }
+function scan() { post('/cmd/scan'); }
+function setKind(k) { kind = k; if (watching) watch(watching.mhz, k); else render(); }
+function stepChan(d) {
+  const list = BANDS[band];
+  let i = watching ? list.findIndex(f => Math.abs(f - watching.mhz) < 2) : -1;
+  i = i < 0 ? 0 : (i + d + list.length) % list.length;
+  watch(list[i], kind);
+}
+function stepBand(d) {
+  const i = BAND_NAMES.indexOf(band);
+  band = BAND_NAMES[(i + d + BAND_NAMES.length) % BAND_NAMES.length];
+  const n = watching ? Math.max(0, BANDS[BAND_NAMES[i]].findIndex(f => Math.abs(f - watching.mhz) < 2)) : 0;
+  watch(BANDS[band][n], kind);
+}
+function toggleMenu(force) { $('menu').classList.toggle('open', force); }
+function toggleFull() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+function toggleOsd() { osdOn = !osdOn; localStorage.setItem('osd', osdOn ? 'on' : 'off'); render(); }
+
+let beforeSpec = null;
+function openSpec() {
+  beforeSpec = watching ? { ...watching } : null;
+  $('spec').classList.add('open'); toggleMenu(false);
+  post('/cmd/sweep/5300/6000');
+}
+function closeSpec(then) {
+  $('spec').classList.remove('open');
+  if (then) return then();
+  if (beforeSpec) watch(beforeSpec.mhz, beforeSpec.kind); else scan();
+}
+
+$('bMenu').onclick = () => toggleMenu();
+$('bFull').onclick = toggleFull;
+$('bAnalog').onclick = () => setKind('analog');
+$('bHdz').onclick = () => setKind('hdzero');
+$('bScan').onclick = () => { scan(); toggleMenu(false); };
+$('bSpec').onclick = openSpec;
+$('bSpecClose').onclick = () => closeSpec();
+$('bRec').onclick = () => post('/dvr');
+$('bDvrDir').onclick = () => post('/opendvr');
+$('bAsp43').onclick = () => post('/aspect/4x3');
+$('bAsp169').onclick = () => post('/aspect/16x9');
+$('bOsd').onclick = toggleOsd;
+$('bDemoOff').onclick = () => post('/demo/off');
+$('bDemoA').onclick = () => post('/demo/analog');
+$('bDemoH').onclick = () => post('/demo/hdzero');
+
+addEventListener('keydown', e => {
+  if (e.key === 'Tab' || e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleMenu(); }
+  else if (e.key === 'Escape') { if ($('spec').classList.contains('open')) closeSpec(); else toggleMenu(false); }
+  else if ($('spec').classList.contains('open')) return;
+  else if (e.key === 'ArrowRight') stepChan(1);
+  else if (e.key === 'ArrowLeft') stepChan(-1);
+  else if (e.key === 'ArrowUp') { e.preventDefault(); stepBand(-1); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); stepBand(1); }
+  else if (e.key === 's' || e.key === 'S') scan();
+  else if (e.key === 'h' || e.key === 'H') setKind(kind === 'hdzero' ? 'analog' : 'hdzero');
+  else if (e.key === 'p' || e.key === 'P') openSpec();
+  else if (e.key === 'r' || e.key === 'R') post('/dvr');
+  else if (e.key === 'f' || e.key === 'F') toggleFull();
+  else if (e.key === 'o' || e.key === 'O') toggleOsd();
+});
+
+// ---------- the Legion Go S controller (Gamepad API) ----------
+const padPrev = {};
+function pollPad() {
+  for (const gp of navigator.getGamepads ? navigator.getGamepads() : []) {
+    if (!gp) continue;
+    const prev = padPrev[gp.index] || [];
+    const down = i => gp.buttons[i] && gp.buttons[i].pressed && !prev[i];
+    const spec = $('spec').classList.contains('open');
+    if (down(0)) spec ? null : scan();                 // A
+    if (down(1)) spec ? closeSpec() : toggleMenu();    // B
+    if (down(2)) post('/dvr');                         // X
+    if (down(3)) toggleFull();                         // Y
+    if (down(9)) spec ? closeSpec() : openSpec();      // Start
+    if (!spec) {
+      if (down(15)) stepChan(1);                       // D-pad
+      if (down(14)) stepChan(-1);
+      if (down(12)) stepBand(-1);
+      if (down(13)) stepBand(1);
+    }
+    padPrev[gp.index] = gp.buttons.map(b => b.pressed);
+  }
+  requestAnimationFrame(pollPad);
+}
+requestAnimationFrame(pollPad);
+
+// ---------- spectrum ----------
+const scv = $('specCv');
+let specHit = [];
+function drawSpectrum() {
+  const sp = S.spectrum;
+  const dpr = devicePixelRatio || 1;
+  const W = scv.clientWidth, H = scv.clientHeight;
+  if (scv.width !== W * dpr) { scv.width = W * dpr; scv.height = H * dpr; }
+  const g = scv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const lo = 5300, hi = 6000, padL = 46, padB = 44, padT = 30, top = 40;
+  const x = mhz => padL + (mhz - lo) / (hi - lo) * (W - padL - 12);
+  const y = db => H - padB - Math.max(0, Math.min(top, db)) / top * (H - padB - padT);
+  // grid
+  g.font = '12px "Noto Sans Mono", monospace'; g.textAlign = 'center';
+  for (let f = 5300; f <= 6000; f += 50) {
+    g.strokeStyle = f % 100 ? '#0e1620' : '#16222e'; g.beginPath(); g.moveTo(x(f), padT); g.lineTo(x(f), H - padB); g.stroke();
+    if (!(f % 100)) { g.fillStyle = '#9099c0'; g.fillText(f, x(f), H - padB + 18); }
+  }
+  g.textAlign = 'right';
+  for (let d = 0; d <= top; d += 10) {
+    g.strokeStyle = '#0e1620'; g.beginPath(); g.moveTo(padL, y(d)); g.lineTo(W - 12, y(d)); g.stroke();
+    g.fillStyle = '#9099c0'; g.fillText(d + ' dB', padL - 6, y(d) + 4);
+  }
+  // known signals (Wi-Fi, DJI, HDZero...) as bands
+  specHit = [];
+  for (const s of (sp && sp.signals) || []) {
+    const c = s.kind === 'wifi' ? '90,169,255' : s.kind && s.kind.startsWith('hdzero') ? '255,176,32' : '255,74,42';
+    g.fillStyle = `rgba(${c},${s.active ? 0.14 : 0.07})`;
+    g.fillRect(x(s.lo_mhz), padT, x(s.hi_mhz) - x(s.lo_mhz), H - padB - padT);
+    g.fillStyle = `rgb(${c})`; g.textAlign = 'center';
+    g.fillText(s.label, (x(s.lo_mhz) + x(s.hi_mhz)) / 2, padT - 8);
+  }
+  // the band's level
+  if (sp && sp.db) {
+    const grad = g.createLinearGradient(0, padT, 0, H - padB);
+    grad.addColorStop(0, 'rgba(255,180,63,.55)'); grad.addColorStop(1, 'rgba(255,176,32,.05)');
+    g.beginPath(); let started = false;
+    sp.db.forEach((d, i) => {
+      if (d == null) { started = false; return; }
+      const xx = x(sp.first_mhz + i * sp.bin_mhz), yy = y(d);
+      if (!started) { g.moveTo(xx, yy); started = true; } else g.lineTo(xx, yy);
+    });
+    g.strokeStyle = '#ffb020'; g.lineWidth = 1.5; g.stroke();
+    // carriers: tall peaks you can click
+    for (const c of sp.carriers || []) {
+      const xx = x(c.mhz), yy = y(c.snr);
+      g.fillStyle = '#ffb43f'; g.beginPath(); g.arc(xx, yy, 6, 0, 7); g.fill();
+      g.textAlign = 'center'; g.fillStyle = '#ffb43f';
+      g.fillText(`${chanName(c.mhz) || ''} ${c.mhz.toFixed(0)}`, xx, yy - 12);
+      specHit.push({ x: xx, mhz: c.mhz, kind: c.kind && c.kind.startsWith('hdzero') ? 'hdzero' : 'analog' });
+    }
+    // where the radio is looking now
+    if (sp.at_mhz) {
+      g.fillStyle = 'rgba(255,74,42,.12)';
+      g.fillRect(x(sp.at_mhz - (sp.at_width_mhz || 30) / 2), padT, x(sp.at_mhz + (sp.at_width_mhz || 30) / 2) - x(sp.at_mhz - (sp.at_width_mhz || 30) / 2), H - padB - padT);
+    }
+    $('specNote').textContent = `Passes: ${sp.sweeps} · ${(sp.carriers || []).length} transmitter(s) seen. Click a peak to watch it. Wi-Fi shows in cyan, digital systems in pink.`;
+  }
+}
+scv.addEventListener('click', e => {
+  const r = scv.getBoundingClientRect(), mx = e.clientX - r.left;
+  let best = null, bd = 30;
+  for (const h of specHit) { const d = Math.abs(h.x - mx); if (d < bd) { bd = d; best = h; } }
+  if (best) closeSpec(() => watch(best.mhz, best.kind));
+});
+
+renderChans();
+buildScanTrack();
+layout();
+connectEvents();
+connectVideo();
+</script>
+</body>
+</html>

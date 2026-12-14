@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Whobee FPV
+GenericName=FPV Video Receiver
+Comment=Watch analog and HDZero FPV video on the Legion Go S. By Whobeefpv & Claude
+Exec=%DIR%/launch.sh
+Icon=%DIR%/bee.svg
+Terminal=false
+Categories=AudioVideo;Video;
+Keywords=fpv;drone;quad;video;receiver;hdzero;
+StartupWMClass=WhobeeFPV
